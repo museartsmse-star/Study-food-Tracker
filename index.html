@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172554">
+<link rel="manifest" href="manifest.json">
+<title>Weekly Study & Food Tracker</title>
+<style>
+:root{--navy:#172554;--blue:#2563eb;--bg:#f4f6fb;--card:#fff;--ink:#172033;--muted:#667085;--line:#e6eaf1;--green:#15803d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--navy);color:white;padding:22px 18px 18px}header h1{font-size:22px;margin:0 0 5px}header p{margin:0;color:#dbeafe;font-size:13px}
+main{max-width:900px;margin:auto;padding:16px;display:grid;gap:15px}
+.tabs{display:flex;gap:8px}.tabs button{flex:1}
+button,input,select{font:inherit}button{border:0;border-radius:10px;padding:10px 13px;background:#e8edfa;color:var(--navy);font-weight:650;cursor:pointer}
+button.active,.primary{background:var(--blue);color:white}.danger{background:#fee2e2;color:#991b1b}
+.panel{display:none}.panel.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;box-shadow:0 2px 8px #1725540a}
+h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1;min-width:110px}
+input,select{width:100%;padding:10px;border:1px solid #d8deea;border-radius:9px;background:white;color:var(--ink)}
+label{display:block;font-size:12px;color:var(--muted);margin:9px 0 5px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:12px 0}
+.day{padding:9px 3px;font-size:12px}.day.selected{background:var(--navy);color:white}
+.task{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid var(--line)}
+.task:last-child{border:0}.task input{width:18px;height:18px;flex:none}.task .desc{flex:1}.done{text-decoration:line-through;color:#98a2b3}
+.progress{height:9px;background:#e8edf5;border-radius:20px;overflow:hidden;margin:8px 0}.progress span{display:block;height:100%;background:var(--green);width:0}
+.fooditem{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.fooditem button{padding:5px 8px}.total{font-size:26px;font-weight:750;color:var(--navy)}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:4px 16px 24px}
+@media(max-width:520px){main{padding:11px}.days{gap:3px}.day{font-size:11px;padding:8px 1px}.card{padding:13px}}
+</style>
+</head>
+<body>
+<header><h1>My Weekly Dashboard</h1><p>Plan your study week. Keep a simple food and calorie log.</p></header>
+<main>
+<div class="tabs">
+<button class="active" data-tab="study">📚 Study planner</button>
+<button data-tab="food">🍽️ Calorie tracker</button>
+</div>
+<section id="study" class="panel active">
+<div class="card">
+<h2>Weekly study plan</h2><div class="muted">Choose a day, then add subjects, chapters or tasks.</div>
+<div class="days" id="days"></div>
+<div class="row"><div><label>Study task</label><input id="taskName" placeholder="e.g. Chemical bonding practice"></div><div><label>Planned time</label><input id="taskTime" placeholder="e.g. 60 min"></div><button class="primary" id="addTask" style="align-self:end">Add task</button></div>
+<div style="margin-top:14px"><div class="row"><strong id="dayTitle">Monday</strong><span class="muted" id="completion" style="text-align:right">0% complete</span></div><div class="progress"><span id="studyProgress"></span></div><div id="tasks"></div></div>
+</div>
+<div class="card"><h2>Weekly overview</h2><div id="weekSummary" class="muted">Your completed tasks will appear here.</div></div>
+</section>
+<section id="food" class="panel">
+<div class="card">
+<h2>Daily food log</h2><div class="muted">Log foods and estimated calories. No calorie target is set by default.</div>
+<label>Date</label><input type="date" id="foodDate">
+<div class="row"><div><label>Food / drink</label><input id="foodName" placeholder="e.g. 2 rotis and dal"></div><div><label>Calories (kcal)</label><input id="foodCalories" type="number" min="0" step="1" placeholder="e.g. 350"></div><button class="primary" id="addFood" style="align-self:end">Add</button></div>
+<div style="margin-top:15px" class="muted">Total logged today</div><div class="total"><span id="calTotal">0</span> <span style="font-size:14px;font-weight:500">kcal</span></div>
+<div id="foodList"></div>
+</div>
+<div class="card"><h2>Optional daily reference</h2><div class="row"><div><label>Personal target (kcal, optional)</label><input id="calTarget" type="number" min="0" placeholder="Leave blank if unsure"></div><button id="saveTarget" style="align-self:end">Save target</button></div><p class="muted">Calorie estimates are approximate. A target should be appropriate for the person's age, growth, activity and health; avoid aggressive restriction.</p></div>
+</section>
+</main>
+<footer>Your entries are saved in this browser on this device. Export or back up your data before clearing browser storage.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const names=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+let data=JSON.parse(localStorage.getItem('weeklyDash')||'{"study":{},"food":{},"target":""}');
+let selected=0;
+function save(){localStorage.setItem('weeklyDash',JSON.stringify(data))}
+function renderDays(){
+ $('days').innerHTML=names.map((n,i)=>`<button class="day ${i===selected?'selected':''}" data-day="${i}">${n.slice(0,3)}</button>`).join('');
+ document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{selected=+b.dataset.day;render()});
+}
+function renderStudy(){
+ const list=data.study[selected]||[];
+ $('dayTitle').textContent=names[selected];
+ const done=list.filter(x=>x.done).length, pct=list.length?Math.round(done/list.length*100):0;
+ $('completion').textContent=`${done}/${list.length} complete · ${pct}%`;
+ $('studyProgress').style.width=pct+'%';
+ $('tasks').innerHTML=list.length?list.map((t,i)=>`<div class="task"><input type="checkbox" data-check="${i}" ${t.done?'checked':''}><div class="desc ${t.done?'done':''}"><strong>${esc(t.name)}</strong><div class="muted">${esc(t.time||'')}</div></div><button class="danger" data-del="${i}">×</button></div>`).join(''):'<p class="muted">No tasks yet. Add one above.</p>';
+ document.querySelectorAll('[data-check]').forEach(x=>x.onchange=()=>{list[+x.dataset.check].done=x.checked;save();renderStudy();renderSummary()});
+ document.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>{list.splice(+x.dataset.del,1);save();renderStudy();renderSummary()});
+}
+function renderSummary(){
+ let total=0,done=0;names.forEach((_,i)=>{let a=data.study[i]||[];total+=a.length;done+=a.filter(x=>x.done).length});
+ $('weekSummary').textContent=`${done} of ${total} tasks completed this week (${total?Math.round(done/total*100):0}%).`;
+}
+function dateKey(){return $('foodDate').value||new Date().toISOString().slice(0,10)}
+function renderFood(){
+ const arr=data.food[dateKey()]||[], total=arr.reduce((s,x)=>s+x.cal,0);
+ $('calTotal').textContent=total.toLocaleString();
+ $('foodList').innerHTML=arr.length?arr.map((x,i)=>`<div class="fooditem"><span>${esc(x.name)}</span><strong>${x.cal} kcal <button class="danger" data-food-del="${i}">×</button></strong></div>`).join(''):'<p class="muted">Nothing logged for this date yet.</p>';
+ document.querySelectorAll('[data-food-del]').forEach(b=>b.onclick=()=>{arr.splice(+b.dataset.foodDel,1);save();renderFood()});
+ $('calTarget').value=data.target||'';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){renderDays();renderStudy();renderSummary()}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))});
+$('addTask').onclick=()=>{let name=$('taskName').value.trim();if(!name)return;(data.study[selected]??=[]).push({name,time:$('taskTime').value.trim(),done:false});$('taskName').value='';$('taskTime').value='';save();render()};
+$('foodDate').value=new Date().toISOString().slice(0,10);
+$('foodDate').onchange=renderFood;
+$('addFood').onclick=()=>{let name=$('foodName').value.trim(),cal=Number($('foodCalories').value);if(!name||!Number.isFinite(cal)||cal<0)return;(data.food[dateKey()]??=[]).push({name,cal});$('foodName').value='';$('foodCalories').value='';save();renderFood()};
+$('saveTarget').onclick=()=>{data.target=$('calTarget').value;save();alert('Saved on this device.')};
+render();renderFood();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js');
+</script>
+</body></html>
